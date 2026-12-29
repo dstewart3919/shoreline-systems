@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shoreline Systems</title>
+<meta name="claude:search" content="A real-time 3D beach where waves break, run up the sand and drain back. Arrows visit 56 shoreline wash techniques, ranked fastest to slowest by a speed test that times each one on your device, with a side-by-side compare view: 12 different ways to move the water, from a sliding foam strip to a full shallow-water simulation, plus foam, wet sand, light, spray and drifting debris, each with an on/off switch. Touch tools splash, leave footprints, dig, pile sand and drop driftwood. Like a beach wave sandbox or a GPU water shader demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--glass:rgba(5,38,44,.74);--solid:#0a3840;--ink:#f2fbfa;--dim:#a9cfd0;--hot:#ff9b7d;--on:#33110a;--line:rgba(210,250,248,.18)}
+html,body{height:100%;margin:0;background:#0b3a43;color:var(--ink);overflow:hidden;font:16px/1.42 "Saira Semi Condensed",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+*{box-sizing:border-box;min-width:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line)}
+.topl{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 6px rgba(0,30,36,.9);font-size:14px;font-weight:600}
+#stat{max-width:calc(100vw - 232px);line-height:1.2}
+#fps{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.topr{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px}
+.topr button{height:44px;padding:0 15px;border-radius:12px;font-weight:600;font-size:15px;white-space:nowrap}
+.topr [aria-pressed=true]{background:var(--hot);color:var(--on)}
+#slice{position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 54px);width:min(420px,calc(100vw - 24px));border-radius:12px;padding:6px 8px;font-size:13px}
+#slice canvas{display:block;width:100%;height:84px}
+#set{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 52px);width:min(340px,calc(100vw - 24px));border-radius:16px;padding:8px 14px 14px;display:none;max-height:calc(100dvh - 330px);overflow-y:auto;z-index:3}
+#set.open{display:block}
+.sl{display:grid;grid-template-columns:5.6em minmax(0,1fr) 4.6em;align-items:center;gap:10px;font-size:15px}
+.sl output{text-align:right;font-weight:600;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgba(215,250,248,.36)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--hot);border:3px solid #f4fffd}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(215,250,248,.36)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--hot);border:3px solid #f4fffd}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.row label{font-size:14px;color:var(--dim)}
+select{display:block;width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--solid);color:var(--ink);padding:0 8px;font-size:16px;margin-top:2px}
+.btn{height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(220,255,252,.10);font-weight:600;font-size:15px}
+</style>
+<canvas id="c" aria-label="A beach in 3D with waves washing up the sand. Drag to turn, pinch to zoom."></canvas>
+<div class="topl"><div id="stat">Shoreline Systems</div><div id="fps"></div></div>
+<div class="topr"><button id="snd" class="glass" type="button" aria-pressed="false">Sound off</button><button id="gear" class="glass" type="button" aria-expanded="false" aria-controls="set">Settings</button></div>
+<div id="slice" class="glass" hidden><canvas id="sc" width="840" height="168"></canvas><span id="sliceT">The slice being solved, sea on the left</span></div>
+<section id="set" class="glass" aria-label="Settings">
+  <div class="row" style="margin-top:4px">
+    <label for="beach">Beach<select id="beach"><option value="gold">Golden sand</option><option value="coral">White coral</option><option value="black">Black volcanic</option><option value="grey">Grey winter</option></select></label>
+    <label for="view">Show<select id="view"><option value="0">Real surface</option><option value="1">Water depth</option><option value="2">Flow speed</option><option value="3">Foam amount</option><option value="4">Sand wetness</option></select></label>
+  </div>
+  <label class="sl" for="amp"><span>Wave size</span><input id="amp" type="range" min="0" max="1.1" step="0.05" value="0.55"><output id="ampO"></output></label>
+  <label class="sl" for="per"><span>Wave gap</span><input id="per" type="range" min="3.5" max="10" step="0.5" value="6"><output id="perO"></output></label>
+  <label class="sl" for="tide"><span>Tide</span><input id="tide" type="range" min="-0.5" max="0.5" step="0.05" value="0"><output id="tideO"></output></label>
+  <label class="sl" for="slope"><span>Beach slope</span><input id="slope" type="range" min="0.05" max="0.18" step="0.01" value="0.09"><output id="slopeO"></output></label>
+  <label class="sl" for="dry"><span>Drying</span><input id="dry" type="range" min="0.25" max="4" step="0.25" value="1"><output id="dryO"></output></label>
+  <label class="sl" for="time"><span>Time</span><input id="time" type="range" min="0" max="2" step="0.1" value="1"><output id="timeO"></output></label>
+  <label class="sl" for="sun"><span>Sun height</span><input id="sun" type="range" min="2" max="75" step="1" value="34"><output id="sunO"></output></label>
+  <label class="sl" for="az"><span>Sun side</span><input id="az" type="range" min="-180" max="180" step="2" value="-52"><output id="azO"></output></label>
+  <div class="row">
+    <label for="q">Quality<select id="q"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+    <button class="btn" id="allon" type="button" style="align-self:end">All on</button>
+  </div>
+  <div class="row"><button class="btn" id="bare" type="button">Water only</button><button class="btn" id="reset" type="button">Start over</button></div>
+</section>
+
+<style>
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(720px,100vw);padding:0 max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));z-index:2;pointer-events:none}
+#dock>*{pointer-events:auto}
+#tip{width:max-content;max-width:100%;margin:0 auto 8px;padding:6px 12px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+#tip.show{opacity:1}
+#tools{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:4px;border-radius:14px;margin-bottom:8px}
+#tools button{height:44px;border:0;border-radius:10px;background:transparent;font-weight:600;font-size:15px;padding:0}
+#tools button[aria-pressed=true]{background:var(--hot);color:var(--on)}
+#card{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:stretch;border-radius:18px;padding:8px}
+.nav{border:0;border-radius:12px;background:rgba(220,255,252,.11);display:grid;place-items:center;padding:0;min-height:104px}
+.nav svg{width:24px;height:24px}
+#mid{padding:2px 4px}
+#gl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#grp{margin:0;color:var(--dim);font-size:14px}
+#hd{display:flex;align-items:center;gap:10px;min-height:36px}
+#nm{margin:0;font-weight:700;font-size:clamp(20px,5.4vw,26px);line-height:1.1;flex:1}
+#ds{margin:3px 0 0;font-size:15px;line-height:1.35;min-height:2.7em;text-wrap:pretty}
+#sw{display:flex;align-items:center;gap:7px;height:44px;margin:-4px 0;border:0;background:none;padding:0 2px;font-weight:600;font-size:14px;flex:none}
+#sw i{width:46px;height:27px;border-radius:14px;background:rgba(220,255,252,.24);position:relative;transition:background .2s}
+#sw i::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s}
+#sw[aria-checked=true] i{background:var(--hot)}
+#sw[aria-checked=true] i::after{transform:translateX(19px)}
+#all{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:14px;font-weight:600;padding:0;min-height:32px}
+#list{border-radius:16px;margin-bottom:8px;padding:8px 10px 12px;max-height:min(54dvh,520px,calc(100dvh - 376px));overflow-y:auto;overscroll-behavior:contain;background:rgba(5,38,44,.95)}
+#list h2{margin:14px 0 4px;font-size:15px;font-weight:600}
+#list h3{margin:12px 0 2px;font-size:14px;color:var(--dim);font-weight:600}
+#list p{margin:6px 0;font-size:14px;line-height:1.4}
+.act{height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(220,255,252,.12);font-weight:600;font-size:15px}
+.act.main{background:var(--hot);color:var(--on);border-color:transparent}
+.bar2{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border-radius:12px;background:rgba(220,255,252,.10);margin-top:8px}
+.seg button{height:40px;border:0;border-radius:9px;background:none;font-weight:600;font-size:15px}
+.seg [aria-pressed=true]{background:#e9fbf9;color:#0a3840}
+.tr{display:grid;grid-template-columns:1.9em minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:4px 10px;border:0;border-radius:9px;background:none;text-align:left;font-size:15px;position:relative;overflow:hidden;isolation:isolate}
+.tr::before{content:"";position:absolute;z-index:-1;left:0;top:3px;bottom:3px;width:var(--w,0%);background:rgba(86,205,205,.30);border-radius:7px}
+.tr b{font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}.tr span{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.tr em{font-style:normal;color:var(--dim);font-size:13px;display:block}
+.tr.sel{outline:2px solid var(--hot);outline-offset:-2px;font-weight:700}
+.bud{display:flex;height:26px;border-radius:7px;overflow:hidden;background:rgba(220,255,252,.12);margin:8px 0 4px}
+.bud i{display:block}.bud .w{background:#48c4cb}.bud .l{background:#f4fffd}.bud .d{background:#ff9b7d}
+.key{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.prog{height:10px;border-radius:5px;background:rgba(220,255,252,.16);overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--hot)}
+#pr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+#pf{border:0;background:none;padding:0;min-height:40px;text-align:left;font-size:14px;color:var(--dim);line-height:1.25}
+#cmp{height:40px;flex:none;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(220,255,252,.12);font-weight:600;font-size:15px}
+#cmp[aria-pressed=true]{background:var(--hot);color:var(--on)}
+.side{position:fixed;padding:4px;border-radius:12px;width:158px;z-index:1}.side select{height:40px;margin:0;font-size:16px;border:0}.side div{font-size:14px;font-weight:600;padding:2px 8px 3px;font-variant-numeric:tabular-nums}
+#wipe{position:fixed;width:44px;margin-left:-22px;touch-action:none;cursor:ew-resize;border:0;padding:0;background:linear-gradient(#fff,#fff) center/3px 100% no-repeat}
+#wipe::after{content:"";position:absolute;left:4px;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,30,36,.5)}
+#vm{position:fixed;height:40px;z-index:1;border-radius:10px;padding:0 12px;font-weight:600;font-size:14px}
+[inert]{opacity:.55}
+.err{position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);max-width:680px;margin:auto;background:#2a0f0c;border:1px solid #ff6a4d;color:#ffe9e4;padding:16px 18px;border-radius:12px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-height:70vh;overflow:auto;z-index:9}
+@media (max-height:520px){#ds{min-height:0;font-size:14px}.nav{min-height:64px}#tools button{height:38px}#dock{left:auto;right:0;transform:none;width:min(440px,54vw)}#set{max-height:calc(100dvh - 70px)}#list{max-height:calc(100dvh - 280px)}}
+</style>
+<div id="sa" class="side glass" hidden><select id="ca" aria-label="First side"></select><div id="ta"></div></div>
+<div id="sb" class="side glass" hidden><select id="cb" aria-label="Second side"></select><div id="tb"></div></div>
+<button id="vm" class="glass" type="button" hidden>Slide to compare</button>
+<button id="wipe" type="button" aria-label="Drag to move the dividing line" hidden></button>
+<div id="dock">
+  <div id="tip" class="glass" role="status"></div>
+  <div id="list" class="glass" hidden></div>
+  <div id="tools" class="glass" role="group" aria-label="What touching the beach does">
+    <button type="button" data-t="look" aria-pressed="true">Look</button><button type="button" data-t="splash" aria-pressed="false">Splash</button><button type="button" data-t="walk" aria-pressed="false">Walk</button><button type="button" data-t="dig" aria-pressed="false">Dig</button><button type="button" data-t="pile" aria-pressed="false">Pile</button><button type="button" data-t="drop" aria-pressed="false">Drop</button>
+  </div>
+  <div id="card" class="glass">
+    <button class="nav" id="prev" type="button" aria-label="Previous technique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="mid" aria-live="polite"><div id="gl"><p id="grp">Loading the beach</p><button id="all" type="button" aria-expanded="false" aria-controls="list">See all</button></div>
+      <div id="hd"><h1 id="nm">Shoreline Systems</h1><button id="sw" type="button" role="switch" aria-checked="true" aria-labelledby="nm" hidden><span id="swt">On</span><i></i></button></div><p id="ds"></p><div id="pr"><button id="pf" type="button"></button><button id="cmp" type="button" aria-pressed="false">Compare</button></div></div>
+    <button class="nav" id="next" type="button" aria-label="Next technique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</div>
+<div class="err" id="err" hidden></div>
